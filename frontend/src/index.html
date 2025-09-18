@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <title>Controle de Finanças</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+</head>
+<body>
+  <div id="app">
+    <div style="max-width: 800px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
+      <header style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #2c3e50; margin-bottom: 10px;">💰 Controle de Finanças</h1>
+        <p style="color: #7f8c8d; font-size: 16px;">Gerencie suas finanças de forma simples e eficiente</p>
+      </header>
+
+      <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px;">
+        <h2 style="color: #2c3e50; margin-bottom: 20px;">Adicionar Nova Despesa</h2>
+        <form id="expenseForm">
+          <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #34495e;">Descrição:</label>
+            <input type="text" id="description" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" required>
+          </div>
+          
+          <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #34495e;">Valor (€):</label>
+            <input type="number" id="amount" step="0.01" min="0" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" required>
+          </div>
+          
+          <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #34495e;">Categoria:</label>
+            <select id="category" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" required>
+              <option value="">Selecione uma categoria</option>
+              <option value="Alimentação">Alimentação</option>
+              <option value="Transporte">Transporte</option>
+              <option value="Saúde">Saúde</option>
+              <option value="Entretenimento">Entretenimento</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          
+          <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #34495e;">Data:</label>
+            <input type="date" id="date" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" required>
+          </div>
+          
+          <button type="submit" style="background-color: #3498db; color: white; padding: 12px 24px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px;">Adicionar Despesa</button>
+        </form>
+      </div>
+
+      <div style="background: #e8f5e8; padding: 20px; border-radius: 8px; margin-bottom: 30px; text-align: center;">
+        <h2>Resumo</h2>
+        <p style="font-size: 18px; color: #27ae60;">Total de Despesas: <strong id="total">€0.00</strong></p>
+      </div>
+
+      <div>
+        <h2 style="color: #2c3e50; margin-bottom: 20px;">Lista de Despesas</h2>
+        <div id="expensesList">
+          <div style="text-align: center; color: #7f8c8d; font-style: italic; padding: 20px;">
+            Nenhuma despesa registrada ainda.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Variáveis globais
+    let expenses = []; // Array para armazenar despesas
+    
+    // URL da API - ajustar conforme ambiente
+    const API_URL = 'https://d2e0kyhogxd2jd.cloudfront.net/proxy/5000/api/expenses';
+    
+    // Categorias válidas (deve coincidir com backend)
+    const VALID_CATEGORIES = ['Alimentação', 'Transporte', 'Saúde', 'Entretenimento', 'Outros'];
+
+    /**
+     * Carrega despesas da API e atualiza a interface
+     */
+    async function loadExpenses() {
+      try {
+        // Mostrar indicador de carregamento
+        document.getElementById('expensesList').innerHTML = 
+          '<div style="text-align: center; color: #3498db; padding: 20px;">Carregando despesas...</div>';
+        
+        const response = await fetch(API_URL);
+        
+        // Verificar se a resposta foi bem-sucedida
+        if (!response.ok) {
+          throw new Error(`Erro HTTP: ${response.status}`);
+        }
+        
+        expenses = await response.json();
+        renderExpenses();
+        
+      } catch (error) {
+        console.error('Erro ao carregar despesas:', error);
+        // Mostrar mensagem de erro ao usuário
+        document.getElementById('expensesList').innerHTML = 
+          '<div style="text-align: center; color: #e74c3c; padding: 20px;">Erro ao carregar despesas. Verifique sua conexão.</div>';
+      }
+    }
+
+    /**
+     * Renderiza a lista de despesas na interface
+     */
+    function renderExpenses() {
+      const list = document.getElementById('expensesList');
+      const total = document.getElementById('total');
+      
+      // Verificar se há despesas para mostrar
+      if (expenses.length === 0) {
+        list.innerHTML = '<div style="text-align: center; color: #7f8c8d; font-style: italic; padding: 20px;">Nenhuma despesa registrada ainda.</div>';
+      } else {
+        // Gerar HTML para cada despesa
+        list.innerHTML = expenses.map(expense => {
+          // Escapar HTML para prevenir XSS
+          const safeDescription = escapeHtml(expense.description);
+          const safeCategory = escapeHtml(expense.category);
+          const safeDate = escapeHtml(expense.date);
+          
+          return `
+            <div style="display: flex; justify-content: space-between; align-items: center; background: white; border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 10px;">
+              <div>
+                <h3 style="margin: 0 0 5px 0; color: #2c3e50;">${safeDescription}</h3>
+                <p style="color: #3498db; font-size: 14px; margin: 0 0 5px 0;">${safeCategory}</p>
+                <p style="color: #7f8c8d; font-size: 12px; margin: 0;">${formatDate(safeDate)}</p>
+              </div>
+              <div style="text-align: right;">
+                <span style="font-size: 18px; font-weight: bold; color: #e74c3c; display: block; margin-bottom: 10px;">€${parseFloat(expense.amount).toFixed(2)}</span>
+                <button onclick="deleteExpense(${expense.id})" style="background-color: #e74c3c; color: white; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;" title="Remover despesa">Remover</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      
+      // Calcular e mostrar total
+      const totalAmount = expenses.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0);
+      total.textContent = `€${totalAmount.toFixed(2)}`;
+    }
+    
+    /**
+     * Escapa caracteres HTML para prevenir XSS
+     */
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+    
+    /**
+     * Formata data para exibição
+     */
+    function formatDate(dateString) {
+      try {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('pt-PT');
+      } catch (error) {
+        return dateString; // Retorna original se houver erro
+      }
+    }
+
+    /**
+     * Remove uma despesa após confirmação do usuário
+     */
+    async function deleteExpense(id) {
+      // Confirmar ação com o usuário
+      if (!confirm('Tem certeza que deseja remover esta despesa?')) {
+        return;
+      }
+      
+      try {
+        const response = await fetch(`${API_URL}/${id}`, { 
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (!response.ok) {
+          throw new Error(`Erro HTTP: ${response.status}`);
+        }
+        
+        // Recarregar lista de despesas
+        await loadExpenses();
+        
+      } catch (error) {
+        console.error('Erro ao remover despesa:', error);
+        alert('Erro ao remover despesa. Tente novamente.');
+      }
+    }
+
+    /**
+     * Valida os dados do formulário
+     */
+    function validateForm(description, amount, category, date) {
+      const errors = [];
+      
+      // Validar descrição
+      if (!description || description.trim().length === 0) {
+        errors.push('Descrição é obrigatória');
+      } else if (description.length > 200) {
+        errors.push('Descrição muito longa (máx. 200 caracteres)');
+      }
+      
+      // Validar valor
+      if (isNaN(amount) || amount <= 0) {
+        errors.push('Valor deve ser maior que zero');
+      } else if (amount > 999999.99) {
+        errors.push('Valor muito alto (máx. €999,999.99)');
+      }
+      
+      // Validar categoria
+      if (!category || !VALID_CATEGORIES.includes(category)) {
+        errors.push('Categoria inválida');
+      }
+      
+      // Validar data
+      if (!date) {
+        errors.push('Data é obrigatória');
+      } else {
+        const selectedDate = new Date(date);
+        const today = new Date();
+        if (selectedDate > today) {
+          errors.push('Data não pode ser no futuro');
+        }
+      }
+      
+      return errors;
+    }
+    
+    // Event listener para o formulário
+    document.getElementById('expenseForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      // Obter valores do formulário
+      const description = document.getElementById('description').value.trim();
+      const amount = parseFloat(document.getElementById('amount').value);
+      const category = document.getElementById('category').value;
+      const date = document.getElementById('date').value;
+      
+      // Validar dados
+      const errors = validateForm(description, amount, category, date);
+      if (errors.length > 0) {
+        alert('Erros encontrados:\n' + errors.join('\n'));
+        return;
+      }
+      
+      try {
+        // Desabilitar botão durante envio
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        submitButton.textContent = 'Adicionando...';
+        
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ description, amount, category, date })
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || `Erro HTTP: ${response.status}`);
+        }
+        
+        // Recarregar lista de despesas
+        await loadExpenses();
+        
+        // Limpar formulário
+        document.getElementById('description').value = '';
+        document.getElementById('amount').value = '';
+        document.getElementById('category').value = '';
+        document.getElementById('date').value = new Date().toISOString().split('T')[0];
+        
+        // Focar no campo descrição para próxima entrada
+        document.getElementById('description').focus();
+        
+      } catch (error) {
+        console.error('Erro ao adicionar despesa:', error);
+        alert('Erro ao adicionar despesa: ' + error.message);
+      } finally {
+        // Reabilitar botão
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        submitButton.disabled = false;
+        submitButton.textContent = 'Adicionar Despesa';
+      }
+    });
+
+    // Inicialização da aplicação
+    document.addEventListener('DOMContentLoaded', function() {
+      // Definir data atual como padrão
+      document.getElementById('date').value = new Date().toISOString().split('T')[0];
+      
+      // Carregar despesas existentes
+      loadExpenses();
+      
+      // Focar no primeiro campo
+      document.getElementById('description').focus();
+      
+      console.log('Aplicação de Controle de Finanças inicializada');
+    });
+  </script>
+</body>
+</html>
